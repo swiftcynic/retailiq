@@ -1,0 +1,17 @@
+name: retailiq
+version: "1.0.0"
+profile: retailiq
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: target
+clean-targets: ["target"]
+
+models:
+  retailiq:
+    # Views, so dbt replaces the objects that sql/02 and sql/03 create without changing their type.
+    +materialized: view
+    staging:
+      +schema: STAGING
+    marts:
+      +schema: MART

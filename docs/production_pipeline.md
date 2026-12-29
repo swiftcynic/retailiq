@@ -25,7 +25,7 @@ The warehouse is used only for feature queries and stored predictions. Model tra
 
 ## GitHub Actions
 
-`.github/workflows/tests.yml` executes pytest without Snowflake credentials. Do not commit `.env`, source CSVs, or trained `joblib` files. The GitHub Action is *not* scheduled to access Snowflake, avoiding trial-credit usage.
+`.github/workflows/tests.yml` runs Ruff and pytest without Snowflake credentials. `.github/workflows/pipeline.yml` runs every stage on sample data with DuckDB, on every push and once a week. Do not commit `.env`, source CSVs, or trained `joblib` files. The scheduled run is *not* allowed to access Snowflake, avoiding trial-credit usage.
 
 ## Safety and limitations
 
@@ -34,7 +34,7 @@ The warehouse is used only for feature queries and stored predictions. Model tra
 - Running the pipeline retrains your local model and overwrites its previous `artifacts/demand_xgboost.joblib` and evaluation files. If you need to compare runs, archive them first.
 - Inference `MERGE` is idempotent for the same model version, forecast origin, and product-store series.
 - A failed pipeline writes a failure report, suspends the warehouse when possible, and exits nonzero.
-- No recurring cloud pipeline is enabled; you explicitly run it to control cost.
+- No recurring run touches Snowflake. You start those yourself to control cost.
 
 ## Future enhancements
 

@@ -1,0 +1,19 @@
+version: 2
+
+sources:
+  - name: raw
+    description: M5 daily sales, loaded by `python -m retailiq.cli ingest` or by the local sample run.
+    database: RETAILIQ
+    schema: RAW
+    tables:
+      - name: DAILY_SALES
+        description: One row per item, store and day.
+        columns:
+          - name: ITEM_ID
+            data_tests: [not_null]
+          - name: STORE_ID
+            data_tests: [not_null]
+          - name: SALE_DATE
+            data_tests: [not_null]
+          - name: UNITS_SOLD
+            data_tests: [not_null, not_negative]

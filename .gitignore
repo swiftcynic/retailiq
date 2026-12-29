@@ -119,3 +119,11 @@ Desktop.ini
 .AppleDouble
 .LSOverride
 ._*
+
+# ------------------------------------------
+# 13. dbt output
+# ------------------------------------------
+dbt/target/
+dbt/logs/
+logs/
+dbt/.user.yml

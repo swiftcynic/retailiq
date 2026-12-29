@@ -1,5 +1,4 @@
 """Offline tests for feature SQL contracts; no Snowflake account required."""
-from pathlib import Path
 from retailiq.features import FEATURE_SQL, split_statements, snowpark_settings
 import pytest
 

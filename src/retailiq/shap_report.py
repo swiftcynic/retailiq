@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 import xgboost as xgb
 
-from .model import FEATURES, TARGET
+from .model import FEATURES
 from .backtest import clean_snapshot
 
 
