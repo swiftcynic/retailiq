@@ -240,4 +240,4 @@ Each stage has a longer write-up in [`docs/`](docs/): [features](docs/feature_en
 
 ## Author
 
-**Dhruv Salot** · [GitHub](https://github.com/swiftcynic) · [LinkedIn](https://linkedin.com/in/swiftcynic)
+**Dhruv Salot** · [GitHub](https://github.com/swiftcynic) · [LinkedIn](https://www.linkedin.com/in/dhruvsalot)
