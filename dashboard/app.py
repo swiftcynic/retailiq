@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -9,13 +10,23 @@ import plotly.graph_objects as go
 import streamlit as st
 from dotenv import load_dotenv
 
-from retailiq.dashboard_data import get_forecasts, get_history, get_metadata, get_runs
-from retailiq.inventory import recommend_order
+# Streamlit Community Cloud installs dashboard/requirements.txt but not this package.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from retailiq.dashboard_data import DEMO_DIR, get_forecasts, get_history, get_metadata, get_runs, is_demo  # noqa: E402
+from retailiq.inventory import recommend_order  # noqa: E402
 
 load_dotenv()
+DEMO = is_demo()
 st.set_page_config(page_title="RetailIQ | Demand Intelligence", page_icon="📦", layout="wide")
 st.title("📦 RetailIQ")
-st.caption("Snowflake-backed retail forecasting • Historical M5 data • 7-day demand predictions")
+if DEMO:
+    st.caption("Seven-day retail demand forecasting • Public demo on made-up sample data")
+    st.info("You are looking at **made-up sales**, so the public demo needs no Snowflake account and republishes "
+            "no Kaggle data. The same dbt models and the same XGBoost code produced these forecasts. "
+            "[See the code on GitHub](https://github.com/swiftcynic/retailiq).")
+else:
+    st.caption("Snowflake-backed retail forecasting • Historical M5 data • 7-day demand predictions")
 
 
 @st.cache_data(ttl=300, show_spinner=False)
@@ -40,15 +51,17 @@ def metadata(version: str, origin: str):
 
 with st.sidebar:
     st.header("Controls")
-    if st.button("Refresh Snowflake data"):
-        st.cache_data.clear()
-        st.rerun()
-    st.caption("Queries run on demand and are cached for 5 minutes. An active Snowflake warehouse consumes trial credits.")
+    if not DEMO:
+        if st.button("Refresh Snowflake data"):
+            st.cache_data.clear()
+            st.rerun()
+        st.caption("Queries run on demand and are cached for 5 minutes. An active Snowflake warehouse consumes trial credits.")
 
 try:
     batches = runs()
 except Exception as exc:
-    st.error("Unable to read Snowflake. Verify .env, warehouse access and that the Milestone 4 predict command completed.")
+    st.error("Unable to read the demo files in dashboard/demo." if DEMO else
+             "Unable to read Snowflake. Verify .env, warehouse access and that the Milestone 4 predict command completed.")
     st.exception(exc)
     st.stop()
 
@@ -82,7 +95,8 @@ with st.sidebar:
 filtered = store_rows if item == "All products" else store_rows.loc[store_rows["ITEM_ID"].astype(str) == item]
 start = pd.Timestamp(df.iloc[0]["FORECAST_START_DATE"]).strftime("%d %b %Y")
 end = pd.Timestamp(df.iloc[0]["FORECAST_END_DATE"]).strftime("%d %b %Y")
-st.info(f"Forecast: {start}–{end} (historical M5 period, **not a current forecast**).")
+st.info(f"Forecast: {start}–{end} " + ("(sample period, **not a real forecast**)." if DEMO else
+                                       "(historical M5 period, **not a current forecast**)."))
 
 c1, c2, c3 = st.columns(3)
 c1.metric("Predicted units (selected)", f"{filtered['PREDICTED_UNITS'].sum():,.1f}")
@@ -122,7 +136,7 @@ with t1:
 
 with t2:
     st.subheader("Inventory replenishment scenario")
-    st.warning("Scenario only: M5 does not contain actual inventory levels or replenishment lead times. All inventory inputs below are hypothetical.")
+    st.warning("Scenario only: the data does not contain actual inventory levels or replenishment lead times. All inventory inputs below are hypothetical.")
     if len(filtered) != 1:
         st.info("Choose a single store and product in the sidebar to simulate its stock requirements.")
     else:
@@ -158,7 +172,7 @@ with t3:
             st.caption("The WAPE shown is historical evaluation metadata, not the error of this forecast batch.")
     except Exception as exc:
         st.warning(f"Could not load model metadata: {exc}")
-    evaluation_path = Path("artifacts/evaluation.json")
+    evaluation_path = DEMO_DIR / "evaluation.json" if DEMO else Path("artifacts/evaluation.json")
     if evaluation_path.is_file():
         try:
             m = json.loads(evaluation_path.read_text())
@@ -169,11 +183,14 @@ with t3:
                     {"Model": "XGBoost", "WAPE (%)": 100*float(m["xgboost"]["wape"])}])
                 st.bar_chart(values.set_index("Model"))
                 st.dataframe(values, hide_index=True)
-                st.caption("Only compare these results with the saved model if evaluation.json belongs to the same model training run.")
+                st.caption("The baseline multiplies last week's average by seven. A lower WAPE is better, and on sample data it says "
+                           "nothing about accuracy in a real shop." if DEMO else
+                           "Only compare these results with the saved model if evaluation.json belongs to the same model training run.")
         except (ValueError, KeyError, TypeError) as exc:
             st.warning(f"Could not parse local evaluation metrics: {exc}")
     else:
         st.info("Optional: keep artifacts/evaluation.json locally to show baseline comparison.")
 
 st.divider()
-st.caption("RetailIQ portfolio demo • No live retail inventory or real-time sales • Source: historical M5 data")
+st.caption("RetailIQ portfolio demo • No live retail inventory or real-time sales • Source: "
+           + ("made-up sample data" if DEMO else "historical M5 data"))

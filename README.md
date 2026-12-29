@@ -6,8 +6,11 @@ RetailIQ takes raw daily sales from the [M5 Forecasting](https://www.kaggle.com/
 
 It is built as an end-to-end portfolio project: the focus is on doing each stage *correctly* (no data leakage, idempotent loads, reproducible model versions, honest baselines) and *cheaply* (it runs on a free Snowflake trial).
 
+![Tests](https://github.com/swiftcynic/retailiq/actions/workflows/tests.yml/badge.svg)
+![Pipeline](https://github.com/swiftcynic/retailiq/actions/workflows/pipeline.yml/badge.svg)
 ![Python](https://img.shields.io/badge/python-3.11-blue)
 ![Snowflake](https://img.shields.io/badge/Snowflake-Snowpark-29B5E8)
+![dbt](https://img.shields.io/badge/transformations-dbt-FF694B)
 ![XGBoost](https://img.shields.io/badge/model-XGBoost-orange)
 ![MLflow](https://img.shields.io/badge/tracking-MLflow-0194E2)
 ![Streamlit](https://img.shields.io/badge/dashboard-Streamlit-FF4B4B)
@@ -26,6 +29,23 @@ Then it helps you act on the answer:
 - **Benchmark** the model against a simple baseline (last 7 days × 7) so you can see whether the ML actually helps.
 - **Explain** which features drive the forecast, using XGBoost importance and TreeSHAP.
 - **Simulate** replenishment: plug in hypothetical stock, lead time and safety days to get a suggested order quantity.
+
+## Try it without Snowflake
+
+This runs every stage on your machine in under a minute. [DuckDB](https://duckdb.org) stands in for Snowflake and the sales are made up, so you need no accounts and no downloads.
+
+```bash
+git clone https://github.com/swiftcynic/retailiq.git
+cd retailiq
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python -m pip install -e '.[local]'
+
+python -m retailiq.local           # sample sales → dbt models and tests → XGBoost → forecasts
+RETAILIQ_MODE=demo streamlit run dashboard/app.py
+```
+
+If you have the M5 files, `python -m retailiq.local --data-dir data` runs the same thing on them.
 
 ## How it works
 
@@ -59,6 +79,8 @@ Before anything is trained, a read-only check runs inside Snowflake: no empty ta
 | `DAY_OF_WEEK`, `MONTH_OF_YEAR` | Calendar seasonality |
 | `ITEM_ID`, `STORE_ID` | One-hot encoded identity |
 
+The same features also exist as **dbt models** in [`dbt/`](dbt/), with 19 data tests. One of those tests recalculates the features with plain date joins and fails if any feature has seen a future day. Build them with `cli features --engine dbt`. A unit test compares both versions row by row, so they cannot drift apart. See [the dbt notes](docs/dbt.md).
+
 The target, `TARGET_NEXT_7D`, is the total units sold over the **following** seven days. A row only becomes trainable when all seven future days exist and at least 28 consecutive days of history are behind it.
 
 ### 4. Training — `cli train`
@@ -76,7 +98,7 @@ Runs quality → features → train → predict in order, writes a JSON run repo
 - **Feature importance** (`retailiq.explain`) and **MLflow** (`retailiq.register_model`): logs metrics, charts and the full preprocessing + model pipeline to a local MLflow registry as `RetailIQ-Demand-XGBoost`.
 
 ### 8. Dashboard — `streamlit run dashboard/app.py`
-Three tabs, reading from Snowflake with a 5-minute cache:
+Three tabs, reading from Snowflake with a 5-minute cache. Without Snowflake settings, the app shows sample data from `dashboard/demo/` and says so at the top.
 - **Demand forecasts**: filter by forecast batch, store and product; download as CSV; for a single series, see the last 13 weeks of actual sales next to the forecast.
 - **Inventory simulation**: enter hypothetical on-hand stock, incoming units, lead time, safety days and backorders. The suggested order is `max(0, ceil(lead-time demand + safety stock − inventory position))`.
 - **Model performance**: the WAPE and training cutoff stored with the batch, plus the local baseline vs XGBoost comparison.
@@ -160,7 +182,14 @@ mlflow ui --backend-store-uri "sqlite:///$(pwd)/artifacts/mlflow/mlflow.db"
 pytest -q
 ```
 
-The 41 unit tests run fully offline with no Snowflake credentials, and the same suite runs on every push through GitHub Actions.
+All tests run offline with no Snowflake credentials. Install the extras they need with `pip install -e '.[dev,local]'`.
+
+GitHub Actions runs two workflows on every push:
+
+- **Tests** checks the code with Ruff and runs the test suite.
+- **Pipeline** runs every stage on sample data. It also runs every Monday morning (Sydney time), to catch problems caused by new package versions.
+
+Neither one connects to Snowflake.
 
 ## Command reference
 
@@ -171,6 +200,8 @@ The 41 unit tests run fully offline with no Snowflake credentials, and the same 
 | `python -m retailiq.cli check` | Prints row count, series count, date range | Yes |
 | `python -m retailiq.cli quality` | Runs data-quality gates | Yes |
 | `python -m retailiq.cli features` | Builds feature views with Snowpark | Yes |
+| `python -m retailiq.cli features --engine dbt` | Builds the same views with dbt and runs its data tests | Yes |
+| `python -m retailiq.local` | Runs every stage on DuckDB with sample or M5 data | No |
 | `python -m retailiq.cli train` | Trains XGBoost locally and evaluates against the baseline | Reads once |
 | `python -m retailiq.cli predict` | Writes next-7-day forecasts to Snowflake | Yes |
 | `python -m retailiq.cli pipeline [--track-mlflow]` | Runs quality → features → train → predict, then suspends | Yes |
@@ -205,14 +236,21 @@ retailiq/
 │   ├── register_model.py     # MLflow model registry
 │   ├── inventory.py          # replenishment order calculator
 │   ├── dashboard_data.py     # bounded read-only queries for the dashboard
+│   ├── local.py              # every stage on DuckDB, without Snowflake
+│   ├── sample_data.py        # made-up sales in the M5 layout
+│   ├── dbt_runner.py         # runs dbt against Snowflake or DuckDB
 │   └── warehouse.py          # safe warehouse suspension
-├── dashboard/app.py          # Streamlit app
+├── dbt/                      # the same features as dbt models, with data tests
+├── dashboard/
+│   ├── app.py                # Streamlit app
+│   ├── demo/                 # sample files for the public version
+│   └── requirements.txt      # the few packages the public version needs
 ├── tests/                    # offline unit tests
 ├── docs/                     # deeper notes for each stage
-└── .github/workflows/        # CI: offline tests on every push
+└── .github/workflows/        # tests on every push, sample pipeline on every push and weekly
 ```
 
-Each stage has a longer write-up in [`docs/`](docs/): [features](docs/feature_engineering.md), [training](docs/model_training.md), [batch inference](docs/batch_inference.md), [dashboard](docs/dashboard.md), [pipeline](docs/production_pipeline.md), [model registry](docs/model_registry.md) and [backtesting + SHAP](docs/backtesting_shap.md).
+Each stage has a longer write-up in [`docs/`](docs/): [features](docs/feature_engineering.md), [dbt](docs/dbt.md), [training](docs/model_training.md), [batch inference](docs/batch_inference.md), [dashboard](docs/dashboard.md), [pipeline](docs/production_pipeline.md), [model registry](docs/model_registry.md) and [backtesting + SHAP](docs/backtesting_shap.md).
 
 ## Design decisions
 
@@ -228,7 +266,8 @@ Each stage has a longer write-up in [`docs/`](docs/): [features](docs/feature_en
 - M5 has no inventory data. The replenishment tab is a **what-if scenario** with a simple coverage policy, not an optimised or probabilistic one.
 - The default 25 series prove the pipeline works but aren't a representative benchmark. The naive baseline can beat XGBoost on small samples, and the project reports that honestly.
 - The model predicts a seven-day total, not individual days.
-- The dashboard is meant to run locally; nothing is scheduled in the cloud.
+- The scheduled run uses sample data. Nothing runs against Snowflake on a schedule, which protects the trial credits.
+- The sample data only proves that the code works. Its error figures say nothing about real shops.
 - Joblib model files are pickles. Only load models you trained yourself.
 
 ## Roadmap
@@ -240,4 +279,4 @@ Each stage has a longer write-up in [`docs/`](docs/): [features](docs/feature_en
 
 ## Author
 
-**Dhruv Salot** · [GitHub](https://github.com/swiftcynic) · [LinkedIn](https://linkedin.com/in/swiftcynic)
+**Dhruv Salot** · [GitHub](https://github.com/swiftcynic) · [LinkedIn](https://www.linkedin.com/in/dhruvsalot)

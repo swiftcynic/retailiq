@@ -1,0 +1,22 @@
+# No secrets live here. Snowflake settings come from the same variables as .env.
+retailiq:
+  target: local
+  outputs:
+    # DuckDB names the database after the file, so RETAILIQ.MART.<view> resolves
+    # the same way here as it does in Snowflake.
+    local:
+      type: duckdb
+      path: "{{ env_var('RETAILIQ_DUCKDB', '../artifacts/local/retailiq.duckdb') }}"
+      schema: MART
+      threads: 2
+    snowflake:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT', '') }}"
+      user: "{{ env_var('SNOWFLAKE_USER', '') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD', '') or none }}"
+      authenticator: "{{ 'snowflake' if env_var('SNOWFLAKE_PASSWORD', '') else 'externalbrowser' }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE', '') or none }}"
+      database: RETAILIQ
+      warehouse: RETAILIQ_WH
+      schema: MART
+      threads: 2

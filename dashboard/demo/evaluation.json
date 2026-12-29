@@ -1,0 +1,23 @@
+{
+  "training_rows": 13360,
+  "evaluation_rows": 80,
+  "evaluation_origins": [
+    "2025-12-02",
+    "2025-12-09",
+    "2025-12-16",
+    "2025-12-23"
+  ],
+  "last_training_origin": "2025-11-25",
+  "baseline": {
+    "mae": 15.75,
+    "rmse": 22.6164,
+    "wape": 0.266441
+  },
+  "xgboost": {
+    "mae": 12.2074,
+    "rmse": 17.8077,
+    "wape": 0.206511
+  },
+  "wape_improvement_percent": 22.49,
+  "source": "sample"
+}

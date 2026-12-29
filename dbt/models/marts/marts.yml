@@ -1,0 +1,38 @@
+version: 2
+
+models:
+  - name: weekly_demand
+    description: Units sold per item, store and calendar week.
+    data_tests:
+      - unique_key:
+          arguments:
+            columns: [ITEM_ID, STORE_ID, WEEK_START]
+
+  - name: daily_demand_features
+    description: One row per forecast origin, with features that look backwards and a target that looks forwards.
+    data_tests:
+      - unique_key:
+          arguments:
+            columns: [ITEM_ID, STORE_ID, AS_OF_DATE]
+    columns:
+      - name: AVG_7
+        data_tests: [not_null, not_negative]
+      - name: AVG_28
+        data_tests: [not_null, not_negative]
+      - name: STDDEV_28
+        data_tests: [not_null, not_negative]
+      - name: DAY_OF_WEEK
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5, 6, 7]
+                quote: false
+      - name: LABEL_AVAILABLE
+        data_tests: [not_null]
+
+  - name: training_features
+    description: Forecast origins with a fully observed target.
+    columns:
+      - name: TARGET_NEXT_7D
+        description: Units sold over the seven days after AS_OF_DATE.
+        data_tests: [not_null, not_negative]

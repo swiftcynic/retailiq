@@ -15,6 +15,8 @@ def main():
     parser.add_argument("--data-dir", default="data")
     parser.add_argument("--track-mlflow", action="store_true",
                         help="Log pipeline evaluation metrics to local MLflow")
+    parser.add_argument("--engine", choices=["snowpark", "dbt"], default="snowpark",
+                        help="How the features command builds the views in Snowflake")
     parser.add_argument("--series", type=int, default=25, help="Number of product-store time series; start small")
     parser.add_argument("--batch-size", type=int, default=10)
     args = parser.parse_args()
@@ -31,6 +33,10 @@ def main():
         print(json.dumps(execute_pipeline(track_mlflow=args.track_mlflow), indent=2, default=str))
         return
     if args.command == "features":
+        if args.engine == "dbt":
+            from .dbt_runner import dbt_build
+            dbt_build("snowflake")
+            return
         from .features import create_features
         result = create_features()
         print("Snowpark feature views created:", result)

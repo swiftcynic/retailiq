@@ -25,10 +25,21 @@ Open the URL printed by Streamlit, typically:
 
 http://localhost:8501
 
-The dashboard requires:
+The Snowflake version requires:
 - Existing `.env` Snowflake credentials
 - A successful Milestone 4 prediction run
 - Access to the RetailIQ Snowflake tables
+
+## Putting the public version online
+
+The public version reads `dashboard/demo/` and needs no secrets.
+
+1. Sign in to https://share.streamlit.io with GitHub and choose to create an app.
+2. Pick this repository, the `main` branch and `dashboard/app.py`.
+3. In the advanced settings, choose Python 3.11, then deploy.
+
+Do not add Snowflake settings there, because the app would then query your warehouse for every visitor.
+To refresh the sample files, run `python -m retailiq.local --export-demo` and commit the result.
 
 ## Dashboard features
 
@@ -76,6 +87,5 @@ python -m retailiq.cli suspend
 - Inventory quantities are hypothetical.
 - The model predicts seven-day totals, not individual days.
 - The inventory calculator assumes uniform daily demand.
-- The dashboard is intended for local execution.
-- Snowflake permissions are required for reading forecasts,
-  model runs and historical sales.
+- The Snowflake version is intended for local execution and needs permission to
+  read forecasts, model runs and historical sales.
